@@ -32,6 +32,7 @@ def clean_title(title):
     return title, program_folder
 
 
+    
 def get_available_languages(video_url: str) -> list[str]:
     """Get languages with manually uploaded or auto-generated subtitles."""
 
@@ -39,6 +40,7 @@ def get_available_languages(video_url: str) -> list[str]:
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
+        "socket_timeout": 30,
     }
 
     with yt_dlp.YoutubeDL(options) as ydl:

@@ -27,7 +27,9 @@ if "available_languages" not in st.session_state:
 if "checked_url" not in st.session_state:
     st.session_state.checked_url = ""
 
-
+if "english_fallback" not in st.session_state:
+    st.session_state.english_fallback = False
+    
 # Find available languages
 if st.button("Check available languages", use_container_width=True):
 
@@ -41,6 +43,7 @@ if st.button("Check available languages", use_container_width=True):
 
             st.session_state.available_languages = languages
             st.session_state.checked_url = video_url.strip()
+            st.session_state.english_fallback = False
 
             if not languages:
                 st.warning("No subtitles are available for this video.")
@@ -48,7 +51,18 @@ if st.button("Check available languages", use_container_width=True):
                 st.success(f"Found {len(languages)} available languages.")
 
         except Exception as error:
-            st.error(f"Could not retrieve languages: {error}")
+            if "timed out" in str(error).lower():
+                st.session_state.available_languages = ["en"]
+                st.session_state.checked_url = video_url.strip()
+                st.session_state.english_fallback = True
+
+                st.warning(
+                    "Language search timed out. English has been selected "
+                    "as a fallback. English subtitles may not be available."
+                )
+
+            else:
+                st.error(f"Could not retrieve languages: {error}")
 
 
 # Language selection and extraction
@@ -77,6 +91,9 @@ if (
                     selected_language
                 )
 
+            if st.session_state.english_fallback:
+                st.info("Transcript extracted using the English fallback.")
+                
             st.success("Transcript extracted successfully!")
 
             st.subheader(title)
@@ -104,6 +121,23 @@ if (
             )
             
             
+
+        except FileNotFoundError:
+            st.error(
+                f"No subtitles were found for '{selected_language}'. "
+                "This video may not have subtitles in that language."
+            )
+
+        except RuntimeError as error:
+            error_message = str(error)
+
+            if "429" in error_message or "Too Many Requests" in error_message:
+                st.error(
+                    "YouTube is temporarily limiting requests from this app. "
+                    "Please wait before trying again."
+                )
+            else:
+                st.error(f"Could not extract transcript: {error_message}")
 
         except Exception as error:
             st.error(f"Something went wrong: {error}")
