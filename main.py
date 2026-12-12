@@ -8,6 +8,12 @@ OUTPUT_DIR = Path("transcripts")
 #OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
+POPULAR_LANGUAGES = [
+    "en", "es", "fr", "pt", "de",
+    "it", "zh", "ja", "ko", "ar",
+    "hi", "ru", "nl", "sw", "yo",
+]
+
 def clean_title(title):
     """ To know which program the meeting falls under """
     # to lower case and removes leading and trailing space
@@ -26,7 +32,34 @@ def clean_title(title):
     return title, program_folder
 
 
-def extract_transcript(video_url: str) -> None:
+def get_available_languages(video_url: str) -> list[str]:
+    """Get languages with manually uploaded or auto-generated subtitles."""
+
+    options = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+    }
+
+    with yt_dlp.YoutubeDL(options) as ydl:
+        info = ydl.extract_info(video_url, download=False)
+    
+    manual_subtitles = info.get("subtitles") or {}
+    automatic_subtitles = info.get("automatic_captions") or {}
+
+    languages = set(manual_subtitles) | set(automatic_subtitles)
+
+    popular = [
+        lang for lang in POPULAR_LANGUAGES
+        if lang in languages
+    ]
+
+    remaining = sorted(languages - set(popular))
+
+    return popular + remaining
+
+
+def extract_transcript(video_url: str, language: str) -> None:
     try:
         # get video program category
         with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
@@ -39,10 +72,12 @@ def extract_transcript(video_url: str) -> None:
         transcript_dir.mkdir(parents=True, exist_ok=True)
 
         options = {
+            "quiet": True,
+            "no_warnings": True,
             "skip_download": True,
             "writesubtitles": True,
             "writeautomaticsub": True,
-            "subtitleslangs": ["en"],
+            "subtitleslangs": [language],
             "subtitlesformat": "srt/best",
             "outtmpl": str(transcript_dir / f"{title}.%(ext)s"),
         }
@@ -77,12 +112,12 @@ def clean_transcript(text: str) -> str:
     return text.strip()
 
 
-def process_transcript(video_url: str):
+def process_transcript(video_url: str, language: str):
     """Extract, clean and save a transcript."""
 
-    title, transcript_dir = extract_transcript(video_url)
+    title, transcript_dir = extract_transcript(video_url, language)
 
-    subtitle_path = transcript_dir / f"{title}.en.srt"
+    subtitle_path = transcript_dir / f"{title}.{language}.srt"
     raw_text = subtitle_path.read_text(encoding="utf-8")
     cleaned_text = clean_transcript(raw_text)
 
